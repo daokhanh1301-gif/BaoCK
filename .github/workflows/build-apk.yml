@@ -4,6 +4,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: build-apk
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -13,6 +16,16 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - name: Tạo khoá ký cố định (chỉ lần đầu)
+        run: |
+          if [ ! -f app/baock.keystore ]; then
+            keytool -genkeypair -keystore app/baock.keystore -storetype PKCS12 -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Viet Phat Home, C=VN"
+            git config user.name "github-actions"
+            git config user.email "github-actions@users.noreply.github.com"
+            git add app/baock.keystore
+            git commit -m "Thêm khoá ký cố định"
+            git push
+          fi
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.14.3
