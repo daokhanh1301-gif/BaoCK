@@ -8,11 +8,10 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
-import android.text.SpannableStringBuilder
-import android.text.Spanned
-import android.text.style.ForegroundColorSpan
-import android.text.style.RelativeSizeSpan
-import android.text.style.StyleSpan
+import android.content.Intent
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.widget.LinearLayout
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
@@ -48,7 +47,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        title = "Báo biến động chứng khoán"
+        title = "Báo biến động CK"
 
         val input = findViewById<EditText>(R.id.inputTicker)
         val list = findViewById<ListView>(R.id.list)
@@ -71,6 +70,10 @@ class MainActivity : AppCompatActivity() {
                     reload()
                 }
             }
+        }
+
+        list.setOnItemClickListener { _, _, pos, _ ->
+            startActivity(Intent(this, DetailActivity::class.java).putExtra("symbol", adapter.getItem(pos).symbol))
         }
 
         list.setOnItemLongClickListener { _, _, pos, _ ->
@@ -172,38 +175,64 @@ class QuoteAdapter(private val ctx: Context) : BaseAdapter() {
     override fun getItemId(position: Int) = position.toLong()
 
     override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
-        val tv = (convertView as? TextView) ?: TextView(ctx).apply {
-            val p = (12 * ctx.resources.displayMetrics.density).toInt()
-            setPadding(p, p, p, p)
-            textSize = 16f
-        }
-        val row = rows[position]
-        val sb = SpannableStringBuilder()
-        val start = sb.length
-        sb.append(row.symbol)
-        sb.setSpan(StyleSpan(Typeface.BOLD), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        sb.setSpan(RelativeSizeSpan(1.2f), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        val v = (convertView as? RowView) ?: RowView(ctx)
+        v.bind(rows[position], dm)
+        return v
+    }
+}
 
+/** Một dòng trong danh sách: mã · biểu đồ nhỏ · giá, %, tiền tăng/giảm. */
+class RowView(ctx: Context) : LinearLayout(ctx) {
+    private val sym = TextView(ctx)
+    private val sub = TextView(ctx)
+    private val spark = SparkView(ctx)
+    private val price = TextView(ctx)
+    private val badge = TextView(ctx)
+    private val diff = TextView(ctx)
+
+    init {
+        orientation = HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        val p = ctx.dpi(14)
+        setPadding(ctx.dpi(16), p, ctx.dpi(16), p)
+        background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = ctx.dp(14f) }
+
+        val leftCol = LinearLayout(ctx).apply { orientation = VERTICAL }
+        sym.setTextColor(COLOR_TEXT); sym.textSize = 18f; sym.setTypeface(null, Typeface.BOLD)
+        sub.setTextColor(COLOR_MUTED); sub.textSize = 11f
+        leftCol.addView(sym); leftCol.addView(sub)
+        addView(leftCol, LayoutParams(ctx.dpi(86), LayoutParams.WRAP_CONTENT))
+
+        addView(spark, LayoutParams(ctx.dpi(80), ctx.dpi(36)))
+
+        val rightCol = LinearLayout(ctx).apply { orientation = VERTICAL; gravity = Gravity.END }
+        price.setTextColor(COLOR_TEXT); price.textSize = 16f; price.setTypeface(null, Typeface.BOLD)
+        badge.setTextColor(Color.WHITE); badge.textSize = 13f; badge.setTypeface(null, Typeface.BOLD)
+        badge.setPadding(ctx.dpi(8), ctx.dpi(2), ctx.dpi(8), ctx.dpi(2))
+        diff.textSize = 12f; diff.setTypeface(null, Typeface.BOLD)
+        rightCol.addView(price); rightCol.addView(badge); rightCol.addView(diff)
+        addView(rightCol, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+    }
+
+    fun bind(row: Row, dm: DateTimeFormatter) {
+        sym.text = row.symbol
         val q = row.quote
         if (q == null) {
-            sb.append("   ").append(row.message ?: "")
-        } else {
-            sb.append("   ").append(Fmt.money(q.close)).append(" đ   ")
-            val cStart = sb.length
-            sb.append("${Fmt.arrow(q.change)} ${Fmt.signedMoney(q.change)} (${Fmt.pct(q.pct)})")
-            val color = when {
-                q.change > 0 -> Color.rgb(0, 150, 60)
-                q.change < 0 -> Color.rgb(210, 30, 30)
-                else -> Color.rgb(200, 150, 0)
-            }
-            sb.setSpan(ForegroundColorSpan(color), cStart, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            sb.setSpan(StyleSpan(Typeface.BOLD), cStart, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            val dStart = sb.length
-            sb.append("\nPhiên ${q.date.format(dm)} · Mở ${Fmt.money(q.open)} · Cao ${Fmt.money(q.high)}")
-            sb.append(" · Thấp ${Fmt.money(q.low)} · KL ${Fmt.vol(q.volume)}")
-            sb.setSpan(RelativeSizeSpan(0.8f), dStart, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sub.text = row.message ?: ""
+            spark.set(emptyList(), COLOR_BLUE)
+            price.text = ""
+            badge.visibility = GONE
+            diff.text = ""
+            return
         }
-        tv.text = sb
-        return tv
+        val color = if (q.change >= 0) COLOR_UP else COLOR_DOWN
+        sub.text = "Phiên " + q.date.format(dm)
+        spark.set(q.recent, color)
+        price.text = Fmt.money(q.close) + " đ"
+        badge.visibility = VISIBLE
+        badge.text = Fmt.arrow(q.change) + " " + Fmt.pct(q.pct)
+        badge.background = GradientDrawable().apply { setColor(color); cornerRadius = context.dp(8f) }
+        diff.setTextColor(color)
+        diff.text = Fmt.signedMoney(q.change) + " đ"
     }
 }
