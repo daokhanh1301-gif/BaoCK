@@ -15,7 +15,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:hint="Nhập mã (VD: HPG)"
+            android:hint="Nhập mã muốn theo dõi (VD: HPG)"
             android:imeOptions="actionDone"
             android:inputType="textCapCharacters"
             android:maxLength="10" />
@@ -32,14 +32,16 @@
         android:layout_height="wrap_content"
         android:paddingTop="4dp"
         android:paddingBottom="4dp"
-        android:text="Nhấn giữ một mã để xoá"
+        android:text="Chạm vào mã để xem giá từng ngày · nhấn giữ để xoá"
         android:textSize="12sp" />
 
     <ListView
         android:id="@+id/list"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_weight="1"
+        android:divider="@android:color/transparent"
+        android:dividerHeight="10dp" />
 
     <TextView
         android:id="@+id/txtStatus"
