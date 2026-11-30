@@ -15,6 +15,8 @@ import kotlin.math.roundToLong
 
 val VN_ZONE: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
 private val VI = Locale("vi", "VN")
+private const val BROWSER_UA =
+    "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"
 
 /** Giá từ API tính theo nghìn đồng. */
 data class Quote(
@@ -40,16 +42,39 @@ object StockApi {
         val url = "https://dchart-api.vndirect.com.vn/dchart/history?resolution=D&symbol=" +
             URLEncoder.encode(symbol, "UTF-8") + "&from=$from&to=$to"
 
-        val conn = URL(url).openConnection() as HttpURLConnection
-        try {
-            conn.connectTimeout = 15000
-            conn.readTimeout = 15000
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) BaoCK/1.0")
-            conn.setRequestProperty("Accept", "application/json")
-            val code = conn.responseCode
-            if (code != 200) throw IOException("Máy chủ trả lỗi $code")
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            val json = JSONObject(body)
+        // Thử lần lượt các kiểu header, vì máy chủ có thể từ chối (lỗi 406) một số kiểu
+        var body: String? = null
+        var lastCode = 0
+        for (mode in 0..2) {
+            val conn = URL(url).openConnection() as HttpURLConnection
+            try {
+                conn.connectTimeout = 15000
+                conn.readTimeout = 15000
+                when (mode) {
+                    0 -> {
+                        conn.setRequestProperty("User-Agent", BROWSER_UA)
+                        conn.setRequestProperty("Accept", "*/*")
+                        conn.setRequestProperty("Referer", "https://dchart.vndirect.com.vn/")
+                        conn.setRequestProperty("Origin", "https://dchart.vndirect.com.vn")
+                    }
+                    1 -> {
+                        conn.setRequestProperty("User-Agent", BROWSER_UA)
+                        conn.setRequestProperty("Accept", "*/*")
+                    }
+                    else -> conn.setRequestProperty("Accept", "*/*")
+                }
+                lastCode = conn.responseCode
+                if (lastCode == 200) {
+                    body = conn.inputStream.bufferedReader().use { it.readText() }
+                    break
+                }
+            } finally {
+                conn.disconnect()
+            }
+        }
+        if (body == null) throw IOException("Máy chủ trả lỗi $lastCode")
+        return run {
+            val json = JSONObject(body!!)
             if (json.optString("s") != "ok") throw IOException("Không tìm thấy dữ liệu mã $symbol")
 
             val t = json.getJSONArray("t")
@@ -61,7 +86,7 @@ object StockApi {
             val n = t.length()
             if (n == 0) throw IOException("Chưa có dữ liệu mã $symbol")
             val i = n - 1
-            return Quote(
+            Quote(
                 symbol = symbol,
                 date = Instant.ofEpochSecond(t.getLong(i)).atZone(VN_ZONE).toLocalDate(),
                 close = c.getDouble(i),
@@ -71,8 +96,6 @@ object StockApi {
                 low = l.getDouble(i),
                 volume = v.getLong(i),
             )
-        } finally {
-            conn.disconnect()
         }
     }
 }
