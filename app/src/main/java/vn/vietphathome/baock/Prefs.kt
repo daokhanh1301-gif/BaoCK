@@ -17,6 +17,9 @@ object Prefs {
     fun threshold(ctx: Context): Float = sp(ctx).getFloat("threshold", 3f)
     fun setThreshold(ctx: Context, v: Float) = sp(ctx).edit().putFloat("threshold", v).apply()
 
+    fun zoom(ctx: Context): Float = sp(ctx).getFloat("zoom", 1f)
+    fun setZoom(ctx: Context, v: Float) = sp(ctx).edit().putFloat("zoom", v).commit()
+
     fun hour(ctx: Context): Int = sp(ctx).getInt("hour", 15)
     fun minute(ctx: Context): Int = sp(ctx).getInt("minute", 15)
     fun setTime(ctx: Context, h: Int, m: Int) =

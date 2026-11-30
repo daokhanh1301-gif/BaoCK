@@ -14,7 +14,6 @@ import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -30,7 +29,7 @@ data class DayItem(
     val pct: Double,
 )
 
-class DetailActivity : AppCompatActivity() {
+class DetailActivity : BaseActivity() {
 
     private lateinit var symbol: String
     private var all: List<Bar> = emptyList()
@@ -60,7 +59,6 @@ class DetailActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         symbol = intent.getStringExtra("symbol") ?: "FPT"
         title = "Chi tiết $symbol"
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
         val list = ListView(this).apply {
             setBackgroundColor(COLOR_BG)
@@ -77,11 +75,6 @@ class DetailActivity : AppCompatActivity() {
         }
         setContentView(list)
         load()
-    }
-
-    override fun onSupportNavigateUp(): Boolean {
-        finish()
-        return true
     }
 
     private fun card(): LinearLayout = LinearLayout(this).apply {
@@ -108,8 +101,25 @@ class DetailActivity : AppCompatActivity() {
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(COLOR_BLUE)
-            setPadding(dpi(16), dpi(14), dpi(16), dpi(16))
+            setPadding(dpi(16), dpi(4), dpi(16), dpi(16))
         }
+        val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        fun navBtn(t: String, desc: String, onTap: () -> Unit) = TextView(this).apply {
+            text = t
+            contentDescription = desc
+            textSize = 18f
+            setTextColor(Color.WHITE)
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            minWidth = dpi(48)
+            minHeight = dpi(44)
+            setOnClickListener { onTap() }
+        }
+        nav.addView(navBtn("←  Danh sách", "Quay lại danh sách") { finish() }.apply { textSize = 15f; gravity = Gravity.CENTER_VERTICAL })
+        nav.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        nav.addView(navBtn("A−", "Thu nhỏ") { zoomBy(-0.1f) })
+        nav.addView(navBtn("A+", "Phóng to") { zoomBy(0.1f) })
+        top.addView(nav)
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM }
         row.addView(label(symbol, 26f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
         txtPrice = label("…", 26f, Color.WHITE, true)
@@ -165,12 +175,25 @@ class DetailActivity : AppCompatActivity() {
         cmpPct = label("", 24f, Color.WHITE, true)
         cmpMoney = label("", 15f, Color.WHITE, true)
         cmp.addView(cmpLine); cmp.addView(cmpPct); cmp.addView(cmpMoney)
+        val btnRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val btnAll = Button(this).apply {
+            text = "Chọn tất cả"
+            isAllCaps = false
+            setOnClickListener {
+                if (all.isNotEmpty()) {
+                    selected.addAll(visibleStart until all.size)
+                    refresh()
+                }
+            }
+        }
         val clear = Button(this).apply {
             text = "Bỏ chọn tất cả"
             isAllCaps = false
             setOnClickListener { selected.clear(); refresh() }
         }
-        cmp.addView(clear, LinearLayout.LayoutParams(-2, dpi(44)).apply { topMargin = dpi(8) })
+        btnRow.addView(btnAll, LinearLayout.LayoutParams(0, dpi(44), 1f).apply { rightMargin = dpi(8) })
+        btnRow.addView(clear, LinearLayout.LayoutParams(0, dpi(44), 1f))
+        cmp.addView(btnRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dpi(8) })
         root.addView(cmp, lp())
 
         // Tiêu đề bảng

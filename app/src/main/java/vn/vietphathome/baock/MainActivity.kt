@@ -22,7 +22,8 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
+import android.view.Menu
+import android.view.MenuItem
 import androidx.core.content.ContextCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
@@ -33,7 +34,7 @@ import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : BaseActivity() {
 
     private lateinit var adapter: QuoteAdapter
     private lateinit var txtStatus: TextView
@@ -121,6 +122,21 @@ class MainActivity : AppCompatActivity() {
         Scheduler.ensureScheduled(this)
         updateStatus()
         reload()
+    }
+
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menu.add(0, 1, 0, "−  Thu nhỏ").setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS or MenuItem.SHOW_AS_ACTION_WITH_TEXT).setTitle("A−")
+        menu.add(0, 2, 1, "+  Phóng to").setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS or MenuItem.SHOW_AS_ACTION_WITH_TEXT).setTitle("A+")
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        when (item.itemId) {
+            1 -> zoomBy(-0.1f)
+            2 -> zoomBy(0.1f)
+            else -> return super.onOptionsItemSelected(item)
+        }
+        return true
     }
 
     private fun formatThreshold(v: Float): String =
